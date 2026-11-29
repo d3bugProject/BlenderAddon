@@ -1,4 +1,4 @@
-﻿bl_info = {
+bl_info = {
     "name": "SelectOutline - Auto Reveal & Highlight",
     "author": "d3bugProject",
     "version": (1, 0, 0),
