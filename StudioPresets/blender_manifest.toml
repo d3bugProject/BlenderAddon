@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+
+id = "studio_presets"
+version = "1.0.0"
+name = "StudioPresets - Ready-to-Render Studios"
+tagline = "One-click 3D Studios (Product, Exhibition Hall, Mall/Supermarket) with HDRI, Cycles & Compositor"
+maintainer = "d3bugProject"
+type = "add-on"
+
+blender_version_min = "5.1.0"
+license = [
+  "SPDX:GPL-2.0-or-later",
+]
