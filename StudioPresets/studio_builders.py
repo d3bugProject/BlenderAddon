@@ -13,36 +13,36 @@ _USER_AGENT = "BlenderStudioPresets/1.0"
 STUDIO_PRESETS = {
     "PRODUCT_STUDIO": {
         "name": "Product Studio",
-        "description": "Cyclorama doux, softbox 3:1 (5000K/6200K/6500K) et HDRI studio",
+        "description": "Cyclorama doux, ratio 4:1 (5000K/6200K/6500K), ombres nettes et zéro surexposition",
         "hdri_id": "brown_photostudio_02",
-        "hdri_strength": 0.55,
-        "exposure": 0.0,
+        "hdri_strength": 0.30,
+        "exposure": -0.30,
         "thumb": "product_studio.png",
         "collection": "Studio_Product",
-        "comp_glare_threshold": 1.6,
-        "comp_glare_strength": 0.12,
+        "comp_glare_threshold": 2.0,
+        "comp_glare_strength": 0.08,
     },
     "EXHIBITION_HALL": {
         "name": "Stand & Exhibition Hall",
-        "description": "Hangar verrière + Portals HDRI, stands voisins et spots d'exposition",
+        "description": "Hangar verrière + Portals HDRI, éclairage directionnel Key/Rim sans surexposition",
         "hdri_id": "events_hall_interior",
-        "hdri_strength": 1.15,
-        "exposure": 0.35,
+        "hdri_strength": 0.40,
+        "exposure": -0.45,
         "thumb": "exhibition_hall.png",
         "collection": "Studio_ExhibitionHall",
-        "comp_glare_threshold": 1.6,
-        "comp_glare_strength": 0.14,
+        "comp_glare_threshold": 2.0,
+        "comp_glare_strength": 0.10,
     },
     "MALL_RETAIL": {
         "name": "Mall & Supermarket",
-        "description": "Atrium verrière + Portals HDRI, gondoles, sol brillant et podium PLV",
+        "description": "Atrium verrière + Portals HDRI, contraste réaliste, gondoles et podium PLV",
         "hdri_id": "leadenhall_market",
-        "hdri_strength": 1.1,
-        "exposure": 0.2,
+        "hdri_strength": 0.40,
+        "exposure": -0.40,
         "thumb": "mall_retail.png",
         "collection": "Studio_MallRetail",
-        "comp_glare_threshold": 1.6,
-        "comp_glare_strength": 0.12,
+        "comp_glare_threshold": 2.0,
+        "comp_glare_strength": 0.08,
     },
 }
 
@@ -427,10 +427,10 @@ def _build_product_studio(scene, col):
         poly.use_smooth = True
 
     target = _create_target("Studio_Target", (0.0, 0.0, 0.45), col)
-    # 3:1 Commercial Softbox Ratio with Kelvin color separation
-    _add_area_light("Studio_Key_Light", (2.6, -2.6, 2.8), 900.0, 2.0, 1.5, 5000.0, target, col)
-    _add_area_light("Studio_Fill_Light", (-3.0, -2.0, 1.8), 280.0, 2.8, 2.0, 6200.0, target, col)
-    _add_area_light("Studio_Rim_Light", (0.0, 2.4, 2.8), 750.0, 2.4, 0.6, 6500.0, target, col)
+    # 4:1 Commercial Softbox Ratio with Kelvin color separation (no clipped whites)
+    _add_area_light("Studio_Key_Light", (2.6, -2.6, 2.8), 550.0, 1.8, 1.4, 5000.0, target, col)
+    _add_area_light("Studio_Fill_Light", (-3.2, -2.0, 1.8), 140.0, 2.8, 2.0, 6200.0, target, col)
+    _add_area_light("Studio_Rim_Light", (0.0, 2.4, 2.8), 450.0, 2.4, 0.6, 6500.0, target, col)
     _add_camera("Studio_Camera", (0.0, -4.2, 1.35), 85.0, target, scene, col)
 
 
@@ -473,17 +473,17 @@ def _build_exhibition_hall(scene, col):
         _create_box(f"{bname}_Fascia", (bw * 0.85, 0.35, 0.55), (bx, by, bh - 0.3), col, mat_neighbor_accent)
 
     target = _create_target("Hall_Target", (0.0, 0.0, 1.4), col)
-    # Cycles Skylight Portal for low-noise HDRI GI + calibrated exhibition spots
+    # Cycles Skylight Portal + directional Key/Rim contrast (avoids flat overexposure)
     portal = _add_area_light("Hall_Skylight_Portal", (0.0, 0.0, 9.0), 1.0, 18.0, 28.0, 5500.0, None, col, is_portal=True)
     portal.rotation_euler = Euler((0.0, 0.0, 0.0), 'XYZ')
-    _add_area_light("Hall_Main_Wash", (0.0, -1.0, 8.0), 5500.0, 14.0, 14.0, 4800.0, target, col)
-    _add_spot_light("Hall_Stand_Spot_L", (-4.5, -5.0, 7.2), 2800.0, 52.0, 0.45, 3500.0, target, col)
-    _add_spot_light("Hall_Stand_Spot_R", (4.5, -5.0, 7.2), 2800.0, 52.0, 0.45, 5600.0, target, col)
+    _add_area_light("Hall_Main_Wash", (0.0, -1.0, 8.0), 1800.0, 14.0, 14.0, 5000.0, target, col)
+    _add_spot_light("Hall_Stand_Spot_Key", (-4.8, -5.2, 7.2), 1400.0, 48.0, 0.45, 4200.0, target, col)
+    _add_spot_light("Hall_Stand_Spot_Rim", (4.5, 4.5, 6.8), 900.0, 50.0, 0.50, 5800.0, target, col)
     _add_camera("Hall_Camera", (-5.5, -9.5, 1.85), 28.0, target, scene, col)
 
 
 def _build_mall_retail(scene, col):
-    mat_tile = _make_material("Mall_Floor_Mat", base_color=(0.76, 0.74, 0.70, 1.0), roughness=0.18, metallic=0.02)
+    mat_tile = _make_material("Mall_Floor_Mat", base_color=(0.38, 0.37, 0.35, 1.0), roughness=0.22, metallic=0.02)
     mat_wall = _make_material("Mall_Wall_Mat", base_color=(0.82, 0.80, 0.77, 1.0), roughness=0.6)
     mat_shelf = _make_material("Retail_Gondola_Mat", base_color=(0.22, 0.23, 0.25, 1.0), roughness=0.45, metallic=0.3)
     mat_box_a = _make_material("Retail_Product_A", base_color=(0.75, 0.25, 0.22, 1.0), roughness=0.4)
@@ -516,9 +516,9 @@ def _build_mall_retail(scene, col):
     target = _create_target("Mall_Target", (0.0, 0.0, 1.0), col)
     portal = _add_area_light("Mall_Atrium_Portal", (0.0, 0.0, 6.0), 1.0, 12.0, 24.0, 5200.0, None, col, is_portal=True)
     portal.rotation_euler = Euler((0.0, 0.0, 0.0), 'XYZ')
-    _add_area_light("Mall_Ceiling_Wash", (0.0, 0.0, 5.6), 2800.0, 10.0, 10.0, 4800.0, target, col)
-    _add_spot_light("Mall_Accent_Spot_1", (-2.6, -3.4, 5.2), 1600.0, 45.0, 0.4, 3600.0, target, col)
-    _add_spot_light("Mall_Accent_Spot_2", (2.6, -3.4, 5.2), 1600.0, 45.0, 0.4, 5400.0, target, col)
+    _add_area_light("Mall_Ceiling_Wash", (0.0, 0.0, 5.6), 1100.0, 10.0, 10.0, 4800.0, target, col)
+    _add_spot_light("Mall_Accent_Spot_Key", (-3.2, -3.6, 5.2), 1100.0, 42.0, 0.4, 4000.0, target, col)
+    _add_spot_light("Mall_Accent_Spot_Rim", (3.0, 3.2, 5.0), 700.0, 45.0, 0.45, 5600.0, target, col)
     _add_camera("Mall_Camera", (2.8, -5.8, 1.65), 35.0, target, scene, col)
 
 
