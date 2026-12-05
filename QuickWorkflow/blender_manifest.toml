@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+
+id = "quick_workflow"
+version = "1.0.0"
+name = "QuickWorkflow - Shortcuts & Setups"
+tagline = "Fast Object Mode shortcuts, Viewport shading modes, and Modeling/UV/Compositing setups"
+maintainer = "d3bugProject"
+type = "add-on"
+
+blender_version_min = "5.1.0"
+license = [
+  "SPDX:GPL-2.0-or-later",
+]

@@ -7,3 +7,4 @@ Collection d'add-ons Blender développés par [d3bugProject](https://github.com/
 | Nom | Description | Statut |
 |---|---|---|
 | [SelectOutline](./SelectOutline/) | Déroule et surligne automatiquement l'objet actif, les parents et la collection dans l'Outliner. | Actif |
+| [QuickWorkflow](./QuickWorkflow/) | Raccourcis rapides Mode Objet (`Espace + I/R/E`), Shading (`Alt+1/2/3`) et Setups Modeling/UV/Compositing (`F1/F2/F3`). | Actif |
