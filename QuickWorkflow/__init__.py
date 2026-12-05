@@ -277,25 +277,26 @@ def _build_photoreal_compositing_tree(scene):
     n_glare.location = (-120, 0)
     n_glare.inputs['Type'].default_value = 'Fog Glow'
     n_glare.inputs['Quality'].default_value = 'High'
-    n_glare.inputs['Threshold'].default_value = 1.2
-    n_glare.inputs['Strength'].default_value = 0.25
-    n_glare.inputs['Size'].default_value = 0.7
+    n_glare.inputs['Threshold'].default_value = 1.6
+    n_glare.inputs['Smoothness'].default_value = 0.2
+    n_glare.inputs['Strength'].default_value = 0.12
+    n_glare.inputs['Size'].default_value = 0.65
 
     n_lens = nodes.new('CompositorNodeLensdist')
     n_lens.location = (160, 0)
     n_lens.inputs['Type'].default_value = 'Radial'
-    n_lens.inputs['Distortion'].default_value = -0.008
-    n_lens.inputs['Dispersion'].default_value = 0.004
+    n_lens.inputs['Distortion'].default_value = -0.004
+    n_lens.inputs['Dispersion'].default_value = 0.002
     n_lens.inputs['Fit'].default_value = True
 
     n_cb = nodes.new('CompositorNodeColorBalance')
     n_cb.location = (440, 0)
-    n_cb.inputs['Factor'].default_value = 0.35
+    n_cb.inputs['Factor'].default_value = 0.25
     n_cb.inputs['Type'].default_value = 'Lift/Gamma/Gain'
     # Subtle cool shadows / warm highlights for clean photographic separation
-    n_cb.inputs[4].default_value = (0.985, 0.992, 1.01, 1.0)  # Lift
+    n_cb.inputs[4].default_value = (0.990, 0.995, 1.008, 1.0)  # Lift
     n_cb.inputs[6].default_value = (1.0, 1.0, 1.0, 1.0)       # Gamma
-    n_cb.inputs[8].default_value = (1.015, 1.005, 0.985, 1.0) # Gain
+    n_cb.inputs[8].default_value = (1.012, 1.004, 0.990, 1.0) # Gain
 
     n_out = nodes.new('NodeGroupOutput')
     n_out.location = (720, 0)

@@ -13,33 +13,36 @@ _USER_AGENT = "BlenderStudioPresets/1.0"
 STUDIO_PRESETS = {
     "PRODUCT_STUDIO": {
         "name": "Product Studio",
-        "description": "Cyclorama doux, éclairage 3 points haute précision et HDRI studio",
+        "description": "Cyclorama doux, softbox 3:1 (5000K/6200K/6500K) et HDRI studio",
         "hdri_id": "brown_photostudio_02",
-        "hdri_strength": 0.9,
+        "hdri_strength": 0.55,
+        "exposure": 0.0,
         "thumb": "product_studio.png",
         "collection": "Studio_Product",
-        "comp_glare_threshold": 1.15,
-        "comp_glare_strength": 0.20,
+        "comp_glare_threshold": 1.6,
+        "comp_glare_strength": 0.12,
     },
     "EXHIBITION_HALL": {
         "name": "Stand & Exhibition Hall",
-        "description": "Hangar/salon d'exposition avec stands voisins autour de la zone centrale",
+        "description": "Hangar verrière + Portals HDRI, stands voisins et spots d'exposition",
         "hdri_id": "events_hall_interior",
-        "hdri_strength": 0.75,
+        "hdri_strength": 1.15,
+        "exposure": 0.35,
         "thumb": "exhibition_hall.png",
         "collection": "Studio_ExhibitionHall",
-        "comp_glare_threshold": 1.25,
-        "comp_glare_strength": 0.28,
+        "comp_glare_threshold": 1.6,
+        "comp_glare_strength": 0.14,
     },
     "MALL_RETAIL": {
         "name": "Mall & Supermarket",
-        "description": "Galerie marchande / supermarché avec rayons, sol brillant et podium PLV",
+        "description": "Atrium verrière + Portals HDRI, gondoles, sol brillant et podium PLV",
         "hdri_id": "leadenhall_market",
-        "hdri_strength": 0.85,
+        "hdri_strength": 1.1,
+        "exposure": 0.2,
         "thumb": "mall_retail.png",
         "collection": "Studio_MallRetail",
-        "comp_glare_threshold": 1.20,
-        "comp_glare_strength": 0.25,
+        "comp_glare_threshold": 1.6,
+        "comp_glare_strength": 0.12,
     },
 }
 
@@ -120,14 +123,18 @@ def _track_to(obj, target):
     c.up_axis = 'UP_Y'
 
 
-def _add_area_light(name, location, energy, size_x, size_y, color, target, col, shape='RECTANGLE'):
+def _add_area_light(name, location, energy, size_x, size_y, temperature, target, col, shape='RECTANGLE', is_portal=False):
     ldata = bpy.data.lights.new(name=name, type='AREA')
     ldata.energy = energy
     ldata.shape = shape
     ldata.size = size_x
     if shape == 'RECTANGLE':
         ldata.size_y = size_y
-    ldata.color = color
+    if hasattr(ldata, "use_temperature"):
+        ldata.use_temperature = True
+        ldata.temperature = temperature
+    if is_portal and hasattr(ldata, "cycles") and hasattr(ldata.cycles, "is_portal"):
+        ldata.cycles.is_portal = True
     lobj = bpy.data.objects.new(name, ldata)
     lobj.location = location
     _link_to_collection(lobj, col)
@@ -136,14 +143,16 @@ def _add_area_light(name, location, energy, size_x, size_y, color, target, col, 
     return lobj
 
 
-def _add_spot_light(name, location, energy, spot_size_deg, spot_blend, color, target, col):
+def _add_spot_light(name, location, energy, spot_size_deg, spot_blend, temperature, target, col):
     import math
     ldata = bpy.data.lights.new(name=name, type='SPOT')
     ldata.energy = energy
     ldata.spot_size = math.radians(spot_size_deg)
     ldata.spot_blend = spot_blend
     ldata.shadow_soft_size = 0.25
-    ldata.color = color
+    if hasattr(ldata, "use_temperature"):
+        ldata.use_temperature = True
+        ldata.temperature = temperature
     lobj = bpy.data.objects.new(name, ldata)
     lobj.location = location
     _link_to_collection(lobj, col)
@@ -244,7 +253,7 @@ def _setup_world_hdri(scene, hdri_id, strength=0.85, download_hdri=True):
     return False
 
 
-def configure_fast_hq_cycles(scene, max_samples=256):
+def configure_fast_hq_cycles(scene, max_samples=256, exposure=0.0):
     scene.render.engine = 'CYCLES'
     prefs = bpy.context.preferences
     cycles_prefs = prefs.addons.get("cycles")
@@ -312,7 +321,7 @@ def configure_fast_hq_cycles(scene, max_samples=256):
     # Color management: AgX
     vs = scene.view_settings
     vs.view_transform = 'AgX'
-    vs.exposure = 0.0
+    vs.exposure = exposure
     vs.gamma = 1.0
     look_items = {item.identifier for item in vs.bl_rna.properties['look'].enum_items}
     for candidate in ("AgX - Medium High Contrast", "Medium High Contrast", "AgX - Punchy"):
@@ -321,7 +330,7 @@ def configure_fast_hq_cycles(scene, max_samples=256):
             break
 
 
-def configure_studio_compositor(scene, glare_threshold=1.2, glare_strength=0.25):
+def configure_studio_compositor(scene, glare_threshold=1.6, glare_strength=0.12):
     vl = bpy.context.view_layer
     if hasattr(vl, "use_pass_normal"):
         vl.use_pass_normal = True
@@ -353,23 +362,24 @@ def configure_studio_compositor(scene, glare_threshold=1.2, glare_strength=0.25)
     n_glare.inputs['Type'].default_value = 'Fog Glow'
     n_glare.inputs['Quality'].default_value = 'High'
     n_glare.inputs['Threshold'].default_value = glare_threshold
+    n_glare.inputs['Smoothness'].default_value = 0.2
     n_glare.inputs['Strength'].default_value = glare_strength
-    n_glare.inputs['Size'].default_value = 0.7
+    n_glare.inputs['Size'].default_value = 0.65
 
     n_lens = nodes.new('CompositorNodeLensdist')
     n_lens.location = (160, 0)
     n_lens.inputs['Type'].default_value = 'Radial'
-    n_lens.inputs['Distortion'].default_value = -0.006
-    n_lens.inputs['Dispersion'].default_value = 0.003
+    n_lens.inputs['Distortion'].default_value = -0.004
+    n_lens.inputs['Dispersion'].default_value = 0.002
     n_lens.inputs['Fit'].default_value = True
 
     n_cb = nodes.new('CompositorNodeColorBalance')
     n_cb.location = (440, 0)
-    n_cb.inputs['Factor'].default_value = 0.30
+    n_cb.inputs['Factor'].default_value = 0.25
     n_cb.inputs['Type'].default_value = 'Lift/Gamma/Gain'
-    n_cb.inputs[4].default_value = (0.988, 0.994, 1.008, 1.0)
+    n_cb.inputs[4].default_value = (0.990, 0.995, 1.008, 1.0)
     n_cb.inputs[6].default_value = (1.0, 1.0, 1.0, 1.0)
-    n_cb.inputs[8].default_value = (1.012, 1.004, 0.988, 1.0)
+    n_cb.inputs[8].default_value = (1.012, 1.004, 0.990, 1.0)
 
     n_out = nodes.new('NodeGroupOutput')
     n_out.location = (720, 0)
@@ -417,9 +427,10 @@ def _build_product_studio(scene, col):
         poly.use_smooth = True
 
     target = _create_target("Studio_Target", (0.0, 0.0, 0.45), col)
-    _add_area_light("Studio_Key_Light", (2.8, -2.5, 2.8), 260.0, 2.2, 1.6, (1.0, 0.96, 0.91), target, col)
-    _add_area_light("Studio_Fill_Light", (-3.2, -2.0, 2.0), 110.0, 3.0, 2.0, (0.88, 0.94, 1.0), target, col)
-    _add_area_light("Studio_Rim_Light", (0.0, 2.8, 3.2), 180.0, 2.8, 0.8, (1.0, 1.0, 1.0), target, col)
+    # 3:1 Commercial Softbox Ratio with Kelvin color separation
+    _add_area_light("Studio_Key_Light", (2.6, -2.6, 2.8), 900.0, 2.0, 1.5, 5000.0, target, col)
+    _add_area_light("Studio_Fill_Light", (-3.0, -2.0, 1.8), 280.0, 2.8, 2.0, 6200.0, target, col)
+    _add_area_light("Studio_Rim_Light", (0.0, 2.4, 2.8), 750.0, 2.4, 0.6, 6500.0, target, col)
     _add_camera("Studio_Camera", (0.0, -4.2, 1.35), 85.0, target, scene, col)
 
 
@@ -432,11 +443,11 @@ def _build_exhibition_hall(scene, col):
     mat_neighbor = _make_material("Neighbor_Booth_Mat", base_color=(0.55, 0.57, 0.60, 1.0), roughness=0.55)
     mat_neighbor_accent = _make_material("Neighbor_Booth_Accent_Mat", base_color=(0.18, 0.24, 0.34, 1.0), roughness=0.45)
 
-    # Hall floor, walls, ceiling
+    # Hall floor & outer perimeter walls (open skylight ceiling so HDRI floods inside cleanly)
     _create_box("Hall_Floor", (38.0, 32.0, 0.2), (0.0, 0.0, -0.1), col, mat_floor)
-    _create_box("Hall_Ceiling", (38.0, 32.0, 0.2), (0.0, 0.0, 9.2), col, mat_wall)
+    _create_box("Hall_Roof_SideL", (10.0, 32.0, 0.25), (-14.0, 0.0, 9.2), col, mat_wall)
+    _create_box("Hall_Roof_SideR", (10.0, 32.0, 0.25), (14.0, 0.0, 9.2), col, mat_wall)
     _create_box("Hall_Wall_Back", (38.0, 0.3, 9.2), (0.0, 16.0, 4.5), col, mat_wall)
-    _create_box("Hall_Wall_Front", (38.0, 0.3, 9.2), (0.0, -16.0, 4.5), col, mat_wall)
     _create_box("Hall_Wall_Left", (0.3, 32.0, 9.2), (-19.0, 0.0, 4.5), col, mat_wall)
     _create_box("Hall_Wall_Right", (0.3, 32.0, 9.2), (19.0, 0.0, 4.5), col, mat_wall)
 
@@ -462,9 +473,12 @@ def _build_exhibition_hall(scene, col):
         _create_box(f"{bname}_Fascia", (bw * 0.85, 0.35, 0.55), (bx, by, bh - 0.3), col, mat_neighbor_accent)
 
     target = _create_target("Hall_Target", (0.0, 0.0, 1.4), col)
-    _add_area_light("Hall_Main_Wash", (0.0, -1.0, 8.0), 6500.0, 14.0, 14.0, (0.97, 0.98, 1.0), target, col)
-    _add_spot_light("Hall_Stand_Spot_L", (-4.5, -5.0, 7.2), 2400.0, 52.0, 0.45, (1.0, 0.96, 0.90), target, col)
-    _add_spot_light("Hall_Stand_Spot_R", (4.5, -5.0, 7.2), 2400.0, 52.0, 0.45, (0.94, 0.97, 1.0), target, col)
+    # Cycles Skylight Portal for low-noise HDRI GI + calibrated exhibition spots
+    portal = _add_area_light("Hall_Skylight_Portal", (0.0, 0.0, 9.0), 1.0, 18.0, 28.0, 5500.0, None, col, is_portal=True)
+    portal.rotation_euler = Euler((0.0, 0.0, 0.0), 'XYZ')
+    _add_area_light("Hall_Main_Wash", (0.0, -1.0, 8.0), 5500.0, 14.0, 14.0, 4800.0, target, col)
+    _add_spot_light("Hall_Stand_Spot_L", (-4.5, -5.0, 7.2), 2800.0, 52.0, 0.45, 3500.0, target, col)
+    _add_spot_light("Hall_Stand_Spot_R", (4.5, -5.0, 7.2), 2800.0, 52.0, 0.45, 5600.0, target, col)
     _add_camera("Hall_Camera", (-5.5, -9.5, 1.85), 28.0, target, scene, col)
 
 
@@ -477,9 +491,10 @@ def _build_mall_retail(scene, col):
     mat_podium = _make_material("Retail_Podium_Mat", base_color=(0.92, 0.92, 0.92, 1.0), roughness=0.25)
     mat_led = _make_material("Mall_Ceiling_LED_Mat", base_color=(1.0, 1.0, 1.0, 1.0), roughness=0.2, emission=(1.0, 0.97, 0.92, 1.0), emission_strength=6.5)
 
-    # Mall floor, ceiling & back atrium
+    # Mall floor & perimeter walls (open central atrium skylight for natural HDRI + Portal GI)
     _create_box("Mall_Floor", (28.0, 28.0, 0.2), (0.0, 0.0, -0.1), col, mat_tile)
-    _create_box("Mall_Ceiling", (28.0, 28.0, 0.2), (0.0, 0.0, 6.2), col, mat_wall)
+    _create_box("Mall_Roof_SideL", (8.0, 28.0, 0.2), (-10.0, 0.0, 6.2), col, mat_wall)
+    _create_box("Mall_Roof_SideR", (8.0, 28.0, 0.2), (10.0, 0.0, 6.2), col, mat_wall)
     _create_box("Mall_Wall_Back", (28.0, 0.3, 6.2), (0.0, 13.0, 3.0), col, mat_wall)
     _create_box("Mall_Wall_Left", (0.3, 28.0, 6.2), (-13.0, 0.0, 3.0), col, mat_wall)
     _create_box("Mall_Wall_Right", (0.3, 28.0, 6.2), (13.0, 0.0, 3.0), col, mat_wall)
@@ -499,9 +514,11 @@ def _build_mall_retail(scene, col):
         _create_box(f"Mall_LightPanel_{int(y)}", (14.0, 0.5, 0.08), (0.0, y, 5.95), col, mat_led)
 
     target = _create_target("Mall_Target", (0.0, 0.0, 1.0), col)
-    _add_area_light("Mall_Ceiling_Wash", (0.0, 0.0, 5.6), 3200.0, 10.0, 10.0, (1.0, 0.98, 0.95), target, col)
-    _add_spot_light("Mall_Accent_Spot_1", (-2.6, -3.4, 5.2), 1400.0, 45.0, 0.4, (1.0, 0.95, 0.88), target, col)
-    _add_spot_light("Mall_Accent_Spot_2", (2.6, -3.4, 5.2), 1400.0, 45.0, 0.4, (0.95, 0.98, 1.0), target, col)
+    portal = _add_area_light("Mall_Atrium_Portal", (0.0, 0.0, 6.0), 1.0, 12.0, 24.0, 5200.0, None, col, is_portal=True)
+    portal.rotation_euler = Euler((0.0, 0.0, 0.0), 'XYZ')
+    _add_area_light("Mall_Ceiling_Wash", (0.0, 0.0, 5.6), 2800.0, 10.0, 10.0, 4800.0, target, col)
+    _add_spot_light("Mall_Accent_Spot_1", (-2.6, -3.4, 5.2), 1600.0, 45.0, 0.4, 3600.0, target, col)
+    _add_spot_light("Mall_Accent_Spot_2", (2.6, -3.4, 5.2), 1600.0, 45.0, 0.4, 5400.0, target, col)
     _add_camera("Mall_Camera", (2.8, -5.8, 1.65), 35.0, target, scene, col)
 
 
@@ -524,19 +541,21 @@ def apply_studio_preset(context, preset_key, download_hdri=True):
     elif preset_key == "MALL_RETAIL":
         _build_mall_retail(scene, col)
 
-    configure_fast_hq_cycles(scene)
+    configure_fast_hq_cycles(scene, exposure=preset.get("exposure", 0.0))
     configure_studio_compositor(
         scene,
         glare_threshold=preset["comp_glare_threshold"],
         glare_strength=preset["comp_glare_strength"],
     )
 
-    # Keep Viewport Compositor disabled for fluid navigation; full Compositor runs on F12 Render
+    # Switch 3D viewports to Camera View and keep Viewport Compositor disabled for fluid navigation
     if context.screen is not None:
         for area in context.screen.areas:
             if area.type == 'VIEW_3D':
                 for space in area.spaces:
                     if space.type == 'VIEW_3D':
                         space.shading.use_compositor = 'DISABLED'
+                        if space.region_3d is not None:
+                            space.region_3d.view_perspective = 'CAMERA'
 
     return hdri_loaded
