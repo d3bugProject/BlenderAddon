@@ -72,11 +72,12 @@ class STUDIO_OT_clear_studio(Operator):
     def execute(self, context):
         removed = 0
         for col in list(bpy.data.collections):
-            if col.name.startswith("Studio_") and col.get("_qw_studio_managed"):
-                for obj in list(col.objects):
-                    bpy.data.objects.remove(obj, do_unlink=True)
-                    removed += 1
-                bpy.data.collections.remove(col)
+            try:
+                is_managed = col.name.startswith("Studio_") and col.get("_qw_studio_managed")
+            except ReferenceError:
+                continue
+            if is_managed:
+                removed += studio_builders._delete_collection_recursive(col)
         self.report({'INFO'}, f"Removed {removed} studio object(s)")
         return {'FINISHED'}
 
@@ -117,7 +118,7 @@ class VIEW3D_PT_studio_presets(Panel):
         opt_box = layout.box()
         opt_box.scale_y = 0.85
         opt_box.label(text="Included in every preset:", icon='SETTINGS')
-        opt_box.label(text="• Cycles GPU + Adaptive Sampling (0.01)")
+        opt_box.label(text="• Cycles GPU + Adaptive (50 samples max)")
         opt_box.label(text="• OpenImageDenoise (Accurate)")
         opt_box.label(text="• AgX + Photoreal Compositor")
 
