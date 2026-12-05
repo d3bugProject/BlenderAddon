@@ -271,16 +271,10 @@ def _build_photoreal_compositing_tree(scene):
     links = ng.links
 
     n_rl = nodes.new('CompositorNodeRLayers')
-    n_rl.location = (-600, 0)
-
-    n_denoise = nodes.new('CompositorNodeDenoise')
-    n_denoise.location = (-340, 0)
-    n_denoise.inputs['HDR'].default_value = True
-    n_denoise.inputs['Prefilter'].default_value = 'Accurate'
-    n_denoise.inputs['Quality'].default_value = 'Follow Scene'
+    n_rl.location = (-400, 0)
 
     n_glare = nodes.new('CompositorNodeGlare')
-    n_glare.location = (-80, 0)
+    n_glare.location = (-120, 0)
     n_glare.inputs['Type'].default_value = 'Fog Glow'
     n_glare.inputs['Quality'].default_value = 'High'
     n_glare.inputs['Threshold'].default_value = 1.2
@@ -288,7 +282,7 @@ def _build_photoreal_compositing_tree(scene):
     n_glare.inputs['Size'].default_value = 0.7
 
     n_lens = nodes.new('CompositorNodeLensdist')
-    n_lens.location = (180, 0)
+    n_lens.location = (160, 0)
     n_lens.inputs['Type'].default_value = 'Radial'
     n_lens.inputs['Distortion'].default_value = -0.008
     n_lens.inputs['Dispersion'].default_value = 0.004
@@ -309,14 +303,8 @@ def _build_photoreal_compositing_tree(scene):
     n_viewer = nodes.new('CompositorNodeViewer')
     n_viewer.location = (720, -220)
 
-    # Link main chain
-    links.new(n_rl.outputs['Image'], n_denoise.inputs['Image'])
-    if 'Denoising Normal' in n_rl.outputs:
-        links.new(n_rl.outputs['Denoising Normal'], n_denoise.inputs['Normal'])
-    if 'Denoising Albedo' in n_rl.outputs:
-        links.new(n_rl.outputs['Denoising Albedo'], n_denoise.inputs['Albedo'])
-
-    links.new(n_denoise.outputs['Image'], n_glare.inputs['Image'])
+    # Link main chain (denoising is handled natively by Cycles/K-Cycles GPU denoiser)
+    links.new(n_rl.outputs['Image'], n_glare.inputs['Image'])
     links.new(n_glare.outputs['Image'], n_lens.inputs['Image'])
     links.new(n_lens.outputs['Image'], n_cb.inputs['Image'])
     links.new(n_cb.outputs['Image'], n_out.inputs['Image'])
@@ -339,7 +327,7 @@ class VIEW3D_OT_qw_setup_compositing(Operator):
 
         ws = _switch_workspace(context, ("Compositing",))
         for space in _iter_screen_view3d_spaces(context.screen):
-            space.shading.use_compositor = 'ALWAYS'
+            space.shading.use_compositor = 'CAMERA'
 
         ws_name = ws.name if ws else "Current"
         self.report({'INFO'}, f"Photorealistic Compositing ready ({ws_name})")

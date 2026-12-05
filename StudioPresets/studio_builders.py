@@ -227,8 +227,20 @@ def _setup_world_hdri(scene, hdri_id, strength=0.85, download_hdri=True):
         nt.links.new(env.outputs["Color"], bg.inputs["Color"])
         return True
 
-    # Offline procedural neutral studio gradient fallback
-    bg.inputs["Color"].default_value = (0.18, 0.19, 0.21, 1.0)
+    # Offline procedural bright studio gradient fallback
+    tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+    tex_coord.location = (-540, 0)
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    sep.location = (-360, 0)
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.location = (-140, 0)
+    ramp.color_ramp.elements[0].position = 0.0
+    ramp.color_ramp.elements[0].color = (0.12, 0.13, 0.15, 1.0)
+    ramp.color_ramp.elements[1].position = 0.65
+    ramp.color_ramp.elements[1].color = (0.65, 0.68, 0.72, 1.0)
+    nt.links.new(tex_coord.outputs["Generated"], sep.inputs["Vector"])
+    nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
     return False
 
 
@@ -253,23 +265,49 @@ def configure_fast_hq_cycles(scene, max_samples=256):
                 continue
 
     scene.cycles.device = 'GPU' if use_gpu else 'CPU'
-    scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.01
-    scene.cycles.samples = max_samples
-    scene.cycles.adaptive_min_samples = 32
+    c = scene.cycles
+    # Viewport: ultra-fluid K-Cycles / Cycles settings (no stutter)
+    c.preview_samples = 16
+    c.use_preview_adaptive_sampling = True
+    c.preview_adaptive_threshold = 0.05
+    c.use_preview_denoising = True
+    if hasattr(c, "preview_denoising_use_gpu"):
+        c.preview_denoising_use_gpu = True
+    if hasattr(c, "preview_denoising_prefilter"):
+        c.preview_denoising_prefilter = 'FAST'
+    if hasattr(c, "preview_denoising_quality"):
+        c.preview_denoising_quality = 'FAST'
+    if hasattr(c, "preview_denoising_start_sample"):
+        c.preview_denoising_start_sample = 1
 
-    scene.cycles.use_denoising = True
-    if hasattr(scene.cycles, "denoiser"):
-        scene.cycles.denoiser = 'OPENIMAGEDENOISE'
-    if hasattr(scene.cycles, "denoising_prefilter"):
-        scene.cycles.denoising_prefilter = 'ACCURATE'
+    # K-Cycles 2026 specific optimizations
+    if hasattr(c, "kcycles_performance_mode"):
+        c.kcycles_performance_mode = 'STANDARD'
+    if hasattr(c, "kcycles_gpu_boost"):
+        c.kcycles_gpu_boost = 'AUTO'
+    if hasattr(c, "kcycles_fast_viewport_navigation"):
+        c.kcycles_fast_viewport_navigation = True
+    if hasattr(c, "use_kcycles_denoiser"):
+        c.use_kcycles_denoiser = True
 
-    scene.cycles.max_bounces = 6
-    scene.cycles.diffuse_bounces = 2
-    scene.cycles.glossy_bounces = 4
-    scene.cycles.transmission_bounces = 8
-    scene.cycles.volume_bounces = 0
-    scene.cycles.sample_clamp_indirect = 10.0
+    # Final Render: fast + high quality
+    c.use_adaptive_sampling = True
+    c.adaptive_threshold = 0.01
+    c.samples = max_samples
+    c.adaptive_min_samples = 32
+
+    c.use_denoising = True
+    if hasattr(c, "denoiser"):
+        c.denoiser = 'OPENIMAGEDENOISE'
+    if hasattr(c, "denoising_prefilter"):
+        c.denoising_prefilter = 'ACCURATE'
+
+    c.max_bounces = 6
+    c.diffuse_bounces = 2
+    c.glossy_bounces = 4
+    c.transmission_bounces = 8
+    c.volume_bounces = 0
+    c.sample_clamp_indirect = 10.0
 
     # Color management: AgX
     vs = scene.view_settings
@@ -308,16 +346,10 @@ def configure_studio_compositor(scene, glare_threshold=1.2, glare_strength=0.25)
     links = ng.links
 
     n_rl = nodes.new('CompositorNodeRLayers')
-    n_rl.location = (-600, 0)
-
-    n_denoise = nodes.new('CompositorNodeDenoise')
-    n_denoise.location = (-340, 0)
-    n_denoise.inputs['HDR'].default_value = True
-    n_denoise.inputs['Prefilter'].default_value = 'Accurate'
-    n_denoise.inputs['Quality'].default_value = 'Follow Scene'
+    n_rl.location = (-400, 0)
 
     n_glare = nodes.new('CompositorNodeGlare')
-    n_glare.location = (-80, 0)
+    n_glare.location = (-120, 0)
     n_glare.inputs['Type'].default_value = 'Fog Glow'
     n_glare.inputs['Quality'].default_value = 'High'
     n_glare.inputs['Threshold'].default_value = glare_threshold
@@ -325,7 +357,7 @@ def configure_studio_compositor(scene, glare_threshold=1.2, glare_strength=0.25)
     n_glare.inputs['Size'].default_value = 0.7
 
     n_lens = nodes.new('CompositorNodeLensdist')
-    n_lens.location = (180, 0)
+    n_lens.location = (160, 0)
     n_lens.inputs['Type'].default_value = 'Radial'
     n_lens.inputs['Distortion'].default_value = -0.006
     n_lens.inputs['Dispersion'].default_value = 0.003
@@ -340,14 +372,9 @@ def configure_studio_compositor(scene, glare_threshold=1.2, glare_strength=0.25)
     n_cb.inputs[8].default_value = (1.012, 1.004, 0.988, 1.0)
 
     n_out = nodes.new('NodeGroupOutput')
-    n_out.location = (700, 0)
+    n_out.location = (720, 0)
 
-    links.new(n_rl.outputs['Image'], n_denoise.inputs['Image'])
-    if 'Denoising Normal' in n_rl.outputs:
-        links.new(n_rl.outputs['Denoising Normal'], n_denoise.inputs['Normal'])
-    if 'Denoising Albedo' in n_rl.outputs:
-        links.new(n_rl.outputs['Denoising Albedo'], n_denoise.inputs['Albedo'])
-    links.new(n_denoise.outputs['Image'], n_glare.inputs['Image'])
+    links.new(n_rl.outputs['Image'], n_glare.inputs['Image'])
     links.new(n_glare.outputs['Image'], n_lens.inputs['Image'])
     links.new(n_lens.outputs['Image'], n_cb.inputs['Image'])
     links.new(n_cb.outputs['Image'], n_out.inputs['Image'])
@@ -435,9 +462,9 @@ def _build_exhibition_hall(scene, col):
         _create_box(f"{bname}_Fascia", (bw * 0.85, 0.35, 0.55), (bx, by, bh - 0.3), col, mat_neighbor_accent)
 
     target = _create_target("Hall_Target", (0.0, 0.0, 1.4), col)
-    _add_area_light("Hall_Main_Wash", (0.0, -1.0, 8.0), 1600.0, 12.0, 12.0, (0.97, 0.98, 1.0), target, col)
-    _add_spot_light("Hall_Stand_Spot_L", (-4.5, -5.0, 7.2), 900.0, 52.0, 0.45, (1.0, 0.96, 0.90), target, col)
-    _add_spot_light("Hall_Stand_Spot_R", (4.5, -5.0, 7.2), 900.0, 52.0, 0.45, (0.94, 0.97, 1.0), target, col)
+    _add_area_light("Hall_Main_Wash", (0.0, -1.0, 8.0), 6500.0, 14.0, 14.0, (0.97, 0.98, 1.0), target, col)
+    _add_spot_light("Hall_Stand_Spot_L", (-4.5, -5.0, 7.2), 2400.0, 52.0, 0.45, (1.0, 0.96, 0.90), target, col)
+    _add_spot_light("Hall_Stand_Spot_R", (4.5, -5.0, 7.2), 2400.0, 52.0, 0.45, (0.94, 0.97, 1.0), target, col)
     _add_camera("Hall_Camera", (-5.5, -9.5, 1.85), 28.0, target, scene, col)
 
 
@@ -472,9 +499,9 @@ def _build_mall_retail(scene, col):
         _create_box(f"Mall_LightPanel_{int(y)}", (14.0, 0.5, 0.08), (0.0, y, 5.95), col, mat_led)
 
     target = _create_target("Mall_Target", (0.0, 0.0, 1.0), col)
-    _add_area_light("Mall_Ceiling_Wash", (0.0, 0.0, 5.6), 950.0, 8.0, 8.0, (1.0, 0.98, 0.95), target, col)
-    _add_spot_light("Mall_Accent_Spot_1", (-2.6, -3.4, 5.2), 550.0, 45.0, 0.4, (1.0, 0.95, 0.88), target, col)
-    _add_spot_light("Mall_Accent_Spot_2", (2.6, -3.4, 5.2), 550.0, 45.0, 0.4, (0.95, 0.98, 1.0), target, col)
+    _add_area_light("Mall_Ceiling_Wash", (0.0, 0.0, 5.6), 3200.0, 10.0, 10.0, (1.0, 0.98, 0.95), target, col)
+    _add_spot_light("Mall_Accent_Spot_1", (-2.6, -3.4, 5.2), 1400.0, 45.0, 0.4, (1.0, 0.95, 0.88), target, col)
+    _add_spot_light("Mall_Accent_Spot_2", (2.6, -3.4, 5.2), 1400.0, 45.0, 0.4, (0.95, 0.98, 1.0), target, col)
     _add_camera("Mall_Camera", (2.8, -5.8, 1.65), 35.0, target, scene, col)
 
 
@@ -504,12 +531,12 @@ def apply_studio_preset(context, preset_key, download_hdri=True):
         glare_strength=preset["comp_glare_strength"],
     )
 
-    # Enable real-time viewport compositor in 3D viewports
+    # Keep Viewport Compositor disabled for fluid navigation; full Compositor runs on F12 Render
     if context.screen is not None:
         for area in context.screen.areas:
             if area.type == 'VIEW_3D':
                 for space in area.spaces:
                     if space.type == 'VIEW_3D':
-                        space.shading.use_compositor = 'ALWAYS'
+                        space.shading.use_compositor = 'DISABLED'
 
     return hdri_loaded
